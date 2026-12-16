@@ -28,3 +28,7 @@ use the editor.
   own key and store it in Secrets.
 - **Secrets.** Lovable manages them. Do not put secret values in the repo.
 <!-- LOVABLE:END -->
+
+## Project rules
+- Junction behaviour (timings, which road goes next, emergencies) lives only in `src/lib/traffic.ts` as pure functions; components dispatch to it and never compute signal logic. Why: keeps the rules testable in `src/test/traffic.test.ts`.
+- Signal timing numbers come from `RULES` in `src/lib/traffic.ts`; UI copy reads them from there. Why: one place to change a timing.
