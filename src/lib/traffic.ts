@@ -61,6 +61,10 @@ export interface SimState {
   emergencyLeft: number;
   /** Manual mode: the road the operator asked to turn green. */
   requested: Dir | null;
+  /** True while a board is connected: vehicles are counted by its IR sensors, not the sliders. */
+  sensorsOnly: boolean;
+  /** Time each road's IR sensor last saw a vehicle, or -1 if it never did. */
+  lastSeen: Record<Dir, number>;
   log: LogEntry[];
   logSeq: number;
 }
@@ -99,6 +103,8 @@ export function createInitialState(mode: Mode = "smart"): SimState {
     emergency: null,
     emergencyLeft: 0,
     requested: null,
+    sensorsOnly: false,
+    lastSeen: { north: -1, east: -1, south: -1, west: -1 },
     log: [
       {
         id: 0,
@@ -157,14 +163,18 @@ export function step(prev: SimState): SimState {
     carry: { ...prev.carry },
     waited: { ...prev.waited },
     cleared: { ...prev.cleared },
+    lastSeen: { ...prev.lastSeen },
   };
 
+  // Without a board the sliders stand in for vehicles driving over the sensors.
   for (const dir of DIRS) {
+    if (state.sensorsOnly) break;
     state.carry[dir] += state.rates[dir] / 60;
     while (state.carry[dir] >= 1) {
       state.carry[dir] -= 1;
       state.queues[dir] += 1;
       state.arrived += 1;
+      state.lastSeen[dir] = state.time;
     }
   }
 
@@ -291,11 +301,26 @@ export function requestGreen(state: SimState, dir: Dir): SimState {
   return addLog({ ...state, requested: dir }, `Operator asked for ${ROAD_NAMES[dir]}`);
 }
 
-/** A sensor on the board saw one more vehicle join a road's queue. */
+/** The IR sensor under a road saw one more vehicle join its queue. */
 export function addVehicle(state: SimState, dir: Dir): SimState {
   return {
     ...state,
     queues: { ...state.queues, [dir]: state.queues[dir] + 1 },
     arrived: state.arrived + 1,
+    lastSeen: { ...state.lastSeen, [dir]: state.time },
   };
+}
+
+/** With a board connected, only its IR sensors add vehicles; the sliders are ignored. */
+export function setSensorsOnly(state: SimState, sensorsOnly: boolean): SimState {
+  if (state.sensorsOnly === sensorsOnly) return state;
+  return addLog(
+    { ...state, sensorsOnly },
+    sensorsOnly ? "IR sensors are now counting vehicles" : "Board disconnected, sliders set the traffic",
+  );
+}
+
+/** Whether a road's IR sensor is showing a vehicle right now. */
+export function sensorActive(state: Pick<SimState, "time" | "lastSeen">, dir: Dir): boolean {
+  return state.lastSeen[dir] >= 0 && state.time - state.lastSeen[dir] <= 1;
 }

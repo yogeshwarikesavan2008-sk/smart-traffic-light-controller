@@ -6,7 +6,10 @@ import {
   createInitialState,
   greenTimeFor,
   lampFor,
+  addVehicle,
   requestGreen,
+  sensorActive,
+  setSensorsOnly,
   setMode,
   step,
   triggerEmergency,
@@ -75,6 +78,21 @@ describe("smart traffic light rules", () => {
     const after = run(requestGreen(held, "south"), 1 + RULES.yellow);
     expect(after.active).toBe("south");
     expect(after.phase).toBe("green");
+  });
+});
+
+describe("IR sensors under the road", () => {
+  it("counts only sensor vehicles while a board is connected", () => {
+    const start = setSensorsOnly(createInitialState("manual"), true);
+    const arrivedBefore = start.arrived;
+    const after = run(start, 60);
+    expect(after.arrived).toBe(arrivedBefore);
+
+    const seen = addVehicle(after, "east");
+    expect(seen.queues.east).toBe(after.queues.east + 1);
+    expect(sensorActive(seen, "east")).toBe(true);
+    expect(sensorActive(seen, "west")).toBe(false);
+    expect(sensorActive(run(seen, 3), "east")).toBe(false);
   });
 });
 

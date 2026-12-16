@@ -15,8 +15,10 @@ import {
   createInitialState,
   lampFor,
   requestGreen,
+  sensorActive,
   setMode,
   setRate,
+  setSensorsOnly,
   step,
   triggerEmergency,
   type Dir,
@@ -26,7 +28,7 @@ import {
 } from "@/lib/traffic";
 
 const DESCRIPTION =
-  "Control panel for a four-way traffic light kit: smart green times, manual control and emergency priority, sent to your board over USB.";
+  "Control panel for a four-way traffic light kit: IR sensors under the road count vehicles, and smart green times go to your board over USB.";
 
 export const Route = createFileRoute("/")({
   head: () => ({
@@ -49,6 +51,7 @@ type Action =
   | { type: "emergency"; dir: Dir }
   | { type: "request"; dir: Dir }
   | { type: "vehicle"; dir: Dir }
+  | { type: "sensors"; on: boolean }
   | { type: "reset" };
 
 function reducer(state: SimState, action: Action): SimState {
@@ -65,8 +68,10 @@ function reducer(state: SimState, action: Action): SimState {
       return requestGreen(state, action.dir);
     case "vehicle":
       return addVehicle(state, action.dir);
+    case "sensors":
+      return setSensorsOnly(state, action.on);
     case "reset":
-      return createInitialState(state.mode);
+      return setSensorsOnly(createInitialState(state.mode), state.sensorsOnly);
   }
 }
 
@@ -113,6 +118,10 @@ function Index() {
   }, []);
   const board = useBoard(onBoardLine);
   const connected = board.status === "connected";
+
+  useEffect(() => {
+    dispatch({ type: "sensors", on: connected });
+  }, [connected]);
 
   // The junction runs on its own unless the visitor prefers reduced motion.
   useEffect(() => {
@@ -188,7 +197,7 @@ function Index() {
             ) : (
               <p className="mt-1 text-sm text-muted-foreground">
                 {connected
-                  ? "The lamps on your kit now follow the junction below."
+                  ? "The lamps on your kit follow the junction below, and the IR sensors under each road count the vehicles."
                   : "Plug the board in with its USB cable, then connect."}
               </p>
             )}
@@ -294,21 +303,37 @@ function Index() {
                     </span>
                   </div>
 
+                  <p className="mt-3 flex items-center justify-between gap-2 text-sm text-muted-foreground">
+                    <span>IR sensor</span>
+                    <span
+                      data-testid={`sensor-status-${dir}`}
+                      className={`flex items-center gap-2 font-medium ${sensorActive(state, dir) ? "text-sensor" : ""}`}
+                    >
+                      <span
+                        className={`size-2 rounded-full ${sensorActive(state, dir) ? "bg-sensor" : "bg-lamp-off"}`}
+                      />
+                      {sensorActive(state, dir) ? "Vehicle detected" : "Clear"}
+                    </span>
+                  </p>
+
                   <label className="mt-3 block text-sm text-muted-foreground">
-                    <span className="flex justify-between">
-                      <span>Traffic</span>
-                      <span className="font-mono text-foreground">{state.rates[dir]} / min</span>
+                    <span className="flex justify-between gap-2">
+                      <span>{state.sensorsOnly ? "Counted by the sensor" : "Test traffic"}</span>
+                      {!state.sensorsOnly && (
+                        <span className="font-mono text-foreground">{state.rates[dir]} / min</span>
+                      )}
                     </span>
                     <input
                       type="range"
                       min={0}
                       max={RULES.maxRate}
                       value={state.rates[dir]}
+                      disabled={state.sensorsOnly}
                       onChange={(event) =>
                         dispatch({ type: "rate", dir, rate: Number(event.target.value) })
                       }
                       aria-label={`${ROAD_NAMES[dir]} traffic, vehicles per minute`}
-                      className="mt-2 w-full accent-primary"
+                      className="mt-2 w-full accent-primary disabled:opacity-40"
                     />
                   </label>
 
@@ -375,8 +400,10 @@ function Index() {
               Wiring and board code
             </h2>
             <p className="mt-1 text-sm text-muted-foreground">
-              Wire each lamp to these pins through a resistor, upload the code once, then connect.
-              Sensors are optional: with them, every vehicle the board sees joins that road's queue.
+              Wire each lamp to these pins through a resistor. Set one IR sensor into each road,
+              facing up, where vehicles enter: its OUT pin goes to the pin below, VCC to 5V and GND
+              to GND. Upload the code once, then connect. Every vehicle that drives over a sensor
+              joins that road's queue; until a board is connected, the sliders stand in for them.
             </p>
             <div className="mt-3 overflow-x-auto">
               <table className="w-full text-left text-sm">
@@ -386,7 +413,7 @@ function Index() {
                     <th className="py-1 pr-3 font-medium">Red</th>
                     <th className="py-1 pr-3 font-medium">Yellow</th>
                     <th className="py-1 pr-3 font-medium">Green</th>
-                    <th className="py-1 font-medium">Sensor</th>
+                    <th className="py-1 font-medium">IR sensor</th>
                   </tr>
                 </thead>
                 <tbody className="font-mono">

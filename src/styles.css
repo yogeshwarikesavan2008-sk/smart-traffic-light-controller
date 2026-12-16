@@ -78,6 +78,7 @@
   --color-signal-red: var(--signal-red);
   --color-signal-yellow: var(--signal-yellow);
   --color-signal-green: var(--signal-green);
+  --color-sensor: var(--sensor);
   --shadow-glow: var(--shadow-glow);
 }
 
@@ -129,6 +130,7 @@
   --signal-red: oklch(0.67 0.22 27);
   --signal-yellow: oklch(0.86 0.17 88);
   --signal-green: oklch(0.8 0.2 150);
+  --sensor: oklch(0.72 0.2 350);
   --shadow-glow: 0 0 0 1px color-mix(in oklab, var(--primary) 35%, transparent),
     0 18px 50px -20px color-mix(in oklab, var(--primary) 45%, transparent);
 }

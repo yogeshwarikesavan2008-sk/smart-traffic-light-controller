@@ -37,12 +37,14 @@ export const BOARD_SKETCH = `// Smart Traffic Light Controller - board code (Ard
 // {red, yellow, green} pins for North, East, South, West
 const int LAMPS[4][3] = {{2, 3, 4}, {5, 6, 7}, {8, 9, 10}, {11, 12, 13}};
 
-// Optional vehicle sensors, one per road (IR module: LOW when a vehicle is in front)
-const bool USE_SENSORS = false;
+// IR sensors set into the road surface, facing up, one per road.
+// The module output goes LOW while a vehicle is over it.
+const bool USE_SENSORS = true;
 const int SENSORS[4] = {A0, A1, A2, A3};
 const char ROADS[4] = {'N', 'E', 'S', 'W'};
 
 bool seen[4] = {false, false, false, false};
+unsigned long lastSeen[4] = {0, 0, 0, 0};
 unsigned long lastCommand = 0;
 String line = "";
 
@@ -91,7 +93,9 @@ void loop() {
   if (USE_SENSORS) {
     for (int road = 0; road < 4; road++) {
       bool now = digitalRead(SENSORS[road]) == LOW;
-      if (now && !seen[road]) {
+      // Count each vehicle once, ignoring flicker shorter than 0.3 seconds
+      if (now && !seen[road] && millis() - lastSeen[road] > 300) {
+        lastSeen[road] = millis();
         Serial.print("V:");
         Serial.println(ROADS[road]);
       }

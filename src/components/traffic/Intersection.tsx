@@ -1,4 +1,12 @@
-import { DIRS, ROAD_NAMES, lampFor, type Dir, type Lamp, type SimState } from "@/lib/traffic";
+import {
+  DIRS,
+  ROAD_NAMES,
+  lampFor,
+  sensorActive,
+  type Dir,
+  type Lamp,
+  type SimState,
+} from "@/lib/traffic";
 
 const VISIBLE_CARS = 5;
 const CAR_FILLS = ["fill-chart-1", "fill-chart-2", "fill-chart-3", "fill-chart-4", "fill-chart-5"];
@@ -30,6 +38,14 @@ const COUNT_LABEL: Record<Dir, { x: number; y: number; anchor: "start" | "end" }
   south: { x: 150, y: 386, anchor: "end" },
   east: { x: 392, y: 262, anchor: "end" },
   west: { x: 8, y: 150, anchor: "start" },
+};
+
+// IR sensor strips set into each incoming lane, where vehicles enter.
+const SENSORS: Record<Dir, { x: number; y: number; width: number; height: number }> = {
+  north: { x: 206, y: 8, width: 28, height: 6 },
+  south: { x: 166, y: 386, width: 28, height: 6 },
+  east: { x: 386, y: 206, width: 6, height: 28 },
+  west: { x: 8, y: 166, width: 6, height: 28 },
 };
 
 const LAMP_ORDER: Lamp[] = ["red", "yellow", "green"];
@@ -106,6 +122,20 @@ export function Intersection({ state }: { state: SimState }) {
         const label = COUNT_LABEL[dir];
         return (
           <g key={dir}>
+            <rect
+              {...SENSORS[dir]}
+              rx={3}
+              data-testid={`sensor-${dir}`}
+              data-active={sensorActive(state, dir)}
+              className={
+                sensorActive(state, dir) ? "fill-sensor" : "fill-lamp-off stroke-sensor/60"
+              }
+              style={
+                sensorActive(state, dir)
+                  ? { filter: "drop-shadow(0 0 6px var(--sensor))" }
+                  : undefined
+              }
+            />
             {Array.from({ length: shown }, (_, slot) => (
               <rect
                 key={slot}
